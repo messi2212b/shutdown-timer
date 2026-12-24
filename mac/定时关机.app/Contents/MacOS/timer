@@ -1,0 +1,55 @@
+#!/bin/bash
+exec /usr/bin/osascript - <<'APPLESCRIPT'
+set dlgTitle to "定时关机"
+set presets to {"10 分钟", "20 分钟", "30 分钟", "1 小时", "自定义分钟数", "取消当前关机计划"}
+
+set picked to choose from list presets with title dlgTitle with prompt "选择倒计时时长，或取消已设置的计划：" default items {"30 分钟"} without multiple selections allowed and empty selection allowed
+if picked is false then return
+set picked to item 1 of picked
+
+if picked is "取消当前关机计划" then
+	try
+		do shell script "/sbin/shutdown -c" with administrator privileges with prompt "取消关机计划需要管理员权限"
+		display dialog "已取消关机计划。" buttons {"好"} default button 1 with title dlgTitle with icon note
+	on error errMsg number errNum
+		if errNum is -128 then return
+		display dialog ("取消失败（当前可能没有待取消的计划）：" & errMsg) buttons {"好"} default button 1 with title dlgTitle with icon stop
+	end try
+	return
+end if
+
+set mins to 0
+if picked is "自定义分钟数" then
+	try
+		set r to display dialog "请输入多少分钟后关机（1 ~ 1440）：" default answer "45" buttons {"取消", "确定"} default button "确定" with title dlgTitle with icon note
+	on error number -128
+		return
+	end try
+	try
+		set mins to (text returned of r) as integer
+	end try
+else if picked is "1 小时" then
+	set mins to 60
+else
+	try
+		set mins to (word 1 of picked) as integer
+	end try
+end if
+
+if mins < 1 or mins > 1440 then
+	display dialog "请输入 1 ~ 1440 之间的整数分钟数。" buttons {"好"} default button 1 with title dlgTitle with icon stop
+	return
+end if
+
+try
+	do shell script ("/sbin/shutdown -h +" & mins) with administrator privileges with prompt ("设置 " & mins & " 分钟后关机需要管理员权限")
+on error errMsg number errNum
+	if errNum is -128 then return
+	display dialog ("设置失败：" & errMsg) buttons {"好"} default button 1 with title dlgTitle with icon stop
+	return
+end try
+
+set clockText to do shell script ("date -v+" & mins & "M \"+%H:%M\"")
+
+display dialog ("已设置 " & mins & " 分钟后关机，预计 " & clockText & " 关闭。" & return & return & "要取消，重新打开本程序并选择「取消当前关机计划」。") buttons {"好"} default button 1 with title dlgTitle with icon note
+APPLESCRIPT
