@@ -192,6 +192,46 @@ function Set-StepperEnabled {
     $Stepper.Plus.Enabled = $State
 }
 
+# 步进：到达上限后回到 0，到达 0 之后再减回到上限（循环滚动）
+function Step-StepperValue {
+    param($Stepper, [int]$Delta)
+    $v = (Get-StepperValue -Stepper $Stepper) + $Delta
+    if ($v -lt 0) { $v = $Stepper.Max }
+    if ($v -gt $Stepper.Max) { $v = 0 }
+    Set-StepperValue -Stepper $Stepper -Value $v
+}
+
+# 长按 +/- 连续步进：先等 400ms，之后每 80ms 走一格
+$script:repeatStepper = $null
+$script:repeatDelta = 0
+$script:repeatFirst = $true
+
+$script:repeatTimer = New-Object System.Windows.Forms.Timer
+$script:repeatTimer.Interval = 400
+$script:repeatTimer.Add_Tick({
+    if ($null -eq $script:repeatStepper) { return }
+    if ($script:repeatFirst) {
+        $script:repeatFirst = $false
+        $script:repeatTimer.Interval = 80
+    }
+    Step-StepperValue -Stepper $script:repeatStepper -Delta $script:repeatDelta
+})
+
+function Start-StepperRepeat {
+    param($Stepper, [int]$Delta)
+    $script:repeatStepper = $Stepper
+    $script:repeatDelta = $Delta
+    $script:repeatFirst = $true
+    $script:repeatTimer.Interval = 400
+    Step-StepperValue -Stepper $Stepper -Delta $Delta
+    $script:repeatTimer.Start()
+}
+
+function Stop-StepperRepeat {
+    $script:repeatTimer.Stop()
+    $script:repeatStepper = $null
+}
+
 function New-Stepper {
     param([int]$x, [int]$max, [string]$unit, [int]$value)
 
@@ -231,14 +271,16 @@ function New-Stepper {
     $plus.Tag = $stepper
     $box.Tag = $stepper
 
-    $minus.Add_Click({
-        $s = $this.Tag
-        Set-StepperValue -Stepper $s -Value ((Get-StepperValue -Stepper $s) - 1)
+    $minus.Add_MouseDown({
+        Start-StepperRepeat -Stepper $this.Tag -Delta -1
     })
-    $plus.Add_Click({
-        $s = $this.Tag
-        Set-StepperValue -Stepper $s -Value ((Get-StepperValue -Stepper $s) + 1)
+    $minus.Add_MouseUp({ Stop-StepperRepeat })
+    $minus.Add_MouseLeave({ Stop-StepperRepeat })
+    $plus.Add_MouseDown({
+        Start-StepperRepeat -Stepper $this.Tag -Delta 1
     })
+    $plus.Add_MouseUp({ Stop-StepperRepeat })
+    $plus.Add_MouseLeave({ Stop-StepperRepeat })
     $box.Add_KeyPress({
         if (-not [char]::IsDigit($_.KeyChar) -and $_.KeyChar -ne [char]8) { $_.Handled = $true }
     })
@@ -273,8 +315,8 @@ foreach ($preset in $presets) {
     $chipX += 80
 }
 
-$hourStep = New-Stepper -x 24 -max 99 -unit '小时' -value 0
-$minuteStep = New-Stepper -x 184 -max 59 -unit '分钟' -value 30
+$hourStep = New-Stepper -x 24 -max 24 -unit '小时' -value 0
+$minuteStep = New-Stepper -x 184 -max 60 -unit '分钟' -value 30
 $form.Controls.Add($hourStep.Panel)
 $form.Controls.Add($minuteStep.Panel)
 
