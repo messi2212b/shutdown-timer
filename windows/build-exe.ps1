@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $buildDir = $PSScriptRoot
 $projDir = Split-Path $buildDir -Parent
-$script = Join-Path $projDir 'shutdown_timer.ps1'
+$script = Join-Path $buildDir 'shutdown_timer.ps1'
 $outExe = Join-Path $projDir ((Split-Path $projDir -Leaf) + '.exe')
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
