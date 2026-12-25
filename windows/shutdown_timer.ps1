@@ -111,7 +111,7 @@ else {
     $form = New-Object System.Windows.Forms.Form
 }
 $form.Text = '定时关机'
-$form.ClientSize = New-Object System.Drawing.Size(360, 364)
+$form.ClientSize = New-Object System.Drawing.Size(360, 376)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'None'
 $form.BackColor = [System.Drawing.ColorTranslator]::FromHtml($cBg)
@@ -136,11 +136,11 @@ $form.Controls.Add($lblSub)
 
 $lblClock = New-Object System.Windows.Forms.Label
 $lblClock.Text = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-$lblClock.Location = New-Object System.Drawing.Point(24, 72)
-$lblClock.Size = New-Object System.Drawing.Size(312, 22)
+$lblClock.Location = New-Object System.Drawing.Point(24, 68)
+$lblClock.Size = New-Object System.Drawing.Size(312, 40)
 $lblClock.TextAlign = 'MiddleCenter'
 $lblClock.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($cSub)
-$lblClock.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 10)
+$lblClock.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 21, [System.Drawing.FontStyle]::Bold)
 $form.Controls.Add($lblClock)
 
 $btnMin = New-FlatButton -text '—' -x 276 -y 16 -w 30 -h 30 -back $cBg -hover $cSoft -fore '#B8AE98' -fontSize 9 -radius 15
@@ -196,7 +196,7 @@ function New-Stepper {
     param([int]$x, [int]$max, [string]$unit, [int]$value)
 
     $panel = New-Object System.Windows.Forms.Panel
-    $panel.Location = New-Object System.Drawing.Point($x, 136)
+    $panel.Location = New-Object System.Drawing.Point($x, 150)
     $panel.Size = New-Object System.Drawing.Size(152, 52)
     $panel.BackColor = [System.Drawing.ColorTranslator]::FromHtml($cInput)
     $panel.Region = New-Object System.Drawing.Region (New-RoundedPath 152 52 14)
@@ -259,7 +259,7 @@ $presets = @(
 
 $chipX = 24
 foreach ($preset in $presets) {
-    $chip = New-FlatButton -text $preset.Text -x $chipX -y 98 -w 72 -h 32 -back $cSoft -hover $cSoftHover -fore $cSoftText -fontSize 9 -radius 16
+    $chip = New-FlatButton -text $preset.Text -x $chipX -y 112 -w 72 -h 32 -back $cSoft -hover $cSoftHover -fore $cSoftText -fontSize 9 -radius 16
     $chip.Tag = $preset.Minutes
     $form.Controls.Add($chip)
     $script:chips += $chip
@@ -284,16 +284,16 @@ $minuteStep.Box.Add_TextChanged({ $script:selectedChip = $null; Update-ChipStyle
 $script:selectedChip = ($script:chips | Where-Object { $_.Tag -eq 30 } | Select-Object -First 1)
 Update-ChipStyle
 
-$btnStart = New-FlatButton -text '开始定时关机' -x 24 -y 196 -w 312 -h 46 -back $cAccentBtn -hover $cAccentBtnHover -fore $cAccentBtnText -fontSize 11 -radius 12 -bold
+$btnStart = New-FlatButton -text '开始定时关机' -x 24 -y 210 -w 312 -h 46 -back $cAccentBtn -hover $cAccentBtnHover -fore $cAccentBtnText -fontSize 11 -radius 12 -bold
 $form.Controls.Add($btnStart)
 
-$btnCancel = New-FlatButton -text '取消关机' -x 24 -y 250 -w 312 -h 40 -back $cSoft -hover $cSoftHover -fore $cSoftText -fontSize 10 -radius 12
+$btnCancel = New-FlatButton -text '取消关机' -x 24 -y 264 -w 312 -h 40 -back $cSoft -hover $cSoftHover -fore $cSoftText -fontSize 10 -radius 12
 $btnCancel.Enabled = $false
 $form.Controls.Add($btnCancel)
 
 $lblStatus = New-Object System.Windows.Forms.Label
 $lblStatus.Text = '未设置倒计时'
-$lblStatus.Location = New-Object System.Drawing.Point(24, 304)
+$lblStatus.Location = New-Object System.Drawing.Point(24, 318)
 $lblStatus.Size = New-Object System.Drawing.Size(312, 22)
 $lblStatus.TextAlign = 'MiddleCenter'
 $lblStatus.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($cSub)
@@ -310,7 +310,7 @@ function Show-Error {
 
 $lblNote = New-Object System.Windows.Forms.Label
 $lblNote.Text = '到点后系统将直接关闭，请提前保存工作'
-$lblNote.Location = New-Object System.Drawing.Point(24, 328)
+$lblNote.Location = New-Object System.Drawing.Point(24, 342)
 $lblNote.Size = New-Object System.Drawing.Size(312, 18)
 $lblNote.TextAlign = 'MiddleCenter'
 $lblNote.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#B8AE98')
