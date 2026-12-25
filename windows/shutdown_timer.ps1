@@ -26,7 +26,26 @@ Add-Type -Namespace Win32 -Name Native -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+[DllImport("gdi32.dll")] public static extern int GetDeviceCaps(IntPtr hdc, int nIndex);
 '@
+
+# 按真实像素渲染，否则系统缩放（125%/150%）时整窗会被位图拉伸发虚
+[Win32.Native]::SetProcessDPIAware() | Out-Null
+$dc = [Win32.Native]::GetDC([IntPtr]::Zero)
+$script:dpi = [Win32.Native]::GetDeviceCaps($dc, 88)
+[Win32.Native]::ReleaseDC([IntPtr]::Zero, $dc) | Out-Null
+$script:S = $script:dpi / 96.0
+
+# 所有布局尺寸按 96 DPI 设计，这里统一换算成当前 DPI 的像素
+function Px {
+    param([double]$v)
+    return [int][Math]::Round($v * $script:S)
+}
+
+# 字号用磅值，本身已随 DPI 放大，不需要再乘缩放系数
 
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
@@ -69,8 +88,8 @@ function New-FlatButton {
     )
     $btn = New-Object System.Windows.Forms.Button
     $btn.Text = $text
-    $btn.Location = New-Object System.Drawing.Point($x, $y)
-    $btn.Size = New-Object System.Drawing.Size($w, $h)
+    $btn.Location = New-Object System.Drawing.Point((Px $x), (Px $y))
+    $btn.Size = New-Object System.Drawing.Size((Px $w), (Px $h))
     $btn.FlatStyle = 'Flat'
     $btn.FlatAppearance.BorderSize = 0
     $btn.FlatAppearance.MouseOverBackColor = [System.Drawing.ColorTranslator]::FromHtml($hover)
@@ -84,7 +103,7 @@ function New-FlatButton {
     else {
         $btn.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', $fontSize)
     }
-    $btn.Region = New-Object System.Drawing.Region (New-RoundedPath $w $h $radius)
+    $btn.Region = New-Object System.Drawing.Region (New-RoundedPath (Px $w) (Px $h) (Px $radius))
     return $btn
 }
 
@@ -111,16 +130,18 @@ else {
     $form = New-Object System.Windows.Forms.Form
 }
 $form.Text = '定时关机'
-$form.ClientSize = New-Object System.Drawing.Size(360, 376)
+# 布局尺寸已按 DPI 手动换算，关闭 WinForms 的自动缩放，避免二次放大
+$form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None
+$form.ClientSize = New-Object System.Drawing.Size((Px 360), (Px 376))
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'None'
 $form.BackColor = [System.Drawing.ColorTranslator]::FromHtml($cBg)
 $form.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 9)
-$form.Region = New-Object System.Drawing.Region (New-RoundedPath $form.ClientSize.Width $form.ClientSize.Height 16)
+$form.Region = New-Object System.Drawing.Region (New-RoundedPath $form.ClientSize.Width $form.ClientSize.Height (Px 16))
 
 $lblTitle = New-Object System.Windows.Forms.Label
 $lblTitle.Text = '定时关机'
-$lblTitle.Location = New-Object System.Drawing.Point(24, 20)
+$lblTitle.Location = New-Object System.Drawing.Point((Px 24), (Px 20))
 $lblTitle.AutoSize = $true
 $lblTitle.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($cTitle)
 $lblTitle.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 13, [System.Drawing.FontStyle]::Bold)
@@ -128,7 +149,7 @@ $form.Controls.Add($lblTitle)
 
 $lblSub = New-Object System.Windows.Forms.Label
 $lblSub.Text = '选择常用时长，或手动输入'
-$lblSub.Location = New-Object System.Drawing.Point(24, 50)
+$lblSub.Location = New-Object System.Drawing.Point((Px 24), (Px 50))
 $lblSub.AutoSize = $true
 $lblSub.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($cSub)
 $lblSub.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 9)
@@ -136,8 +157,8 @@ $form.Controls.Add($lblSub)
 
 $lblClock = New-Object System.Windows.Forms.Label
 $lblClock.Text = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-$lblClock.Location = New-Object System.Drawing.Point(24, 68)
-$lblClock.Size = New-Object System.Drawing.Size(312, 40)
+$lblClock.Location = New-Object System.Drawing.Point((Px 24), (Px 68))
+$lblClock.Size = New-Object System.Drawing.Size((Px 312), (Px 40))
 $lblClock.TextAlign = 'MiddleCenter'
 $lblClock.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($cSub)
 $lblClock.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 21, [System.Drawing.FontStyle]::Bold)
@@ -236,17 +257,17 @@ function New-Stepper {
     param([int]$x, [int]$max, [string]$unit, [int]$value)
 
     $panel = New-Object System.Windows.Forms.Panel
-    $panel.Location = New-Object System.Drawing.Point($x, 150)
-    $panel.Size = New-Object System.Drawing.Size(152, 52)
+    $panel.Location = New-Object System.Drawing.Point((Px $x), (Px 150))
+    $panel.Size = New-Object System.Drawing.Size((Px 152), (Px 52))
     $panel.BackColor = [System.Drawing.ColorTranslator]::FromHtml($cInput)
-    $panel.Region = New-Object System.Drawing.Region (New-RoundedPath 152 52 14)
+    $panel.Region = New-Object System.Drawing.Region (New-RoundedPath (Px 152) (Px 52) (Px 14))
 
     $minus = New-FlatButton -text '−' -x 6 -y 11 -w 32 -h 32 -back $cStep -hover $cStepHover -fore $cSoftText -fontSize 12 -radius 16 -bold
     $plus = New-FlatButton -text '+' -x 84 -y 11 -w 32 -h 32 -back $cStep -hover $cStepHover -fore $cSoftText -fontSize 12 -radius 16 -bold
 
     $box = New-Object System.Windows.Forms.TextBox
-    $box.Location = New-Object System.Drawing.Point(40, 15)
-    $box.Size = New-Object System.Drawing.Size(42, 24)
+    $box.Location = New-Object System.Drawing.Point((Px 40), (Px 15))
+    $box.Size = New-Object System.Drawing.Size((Px 42), (Px 24))
     $box.BorderStyle = 'None'
     $box.TextAlign = 'Center'
     $box.BackColor = [System.Drawing.ColorTranslator]::FromHtml($cInput)
@@ -256,7 +277,7 @@ function New-Stepper {
 
     $lblUnit = New-Object System.Windows.Forms.Label
     $lblUnit.Text = $unit
-    $lblUnit.Location = New-Object System.Drawing.Point(118, 18)
+    $lblUnit.Location = New-Object System.Drawing.Point((Px 118), (Px 18))
     $lblUnit.AutoSize = $true
     $lblUnit.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($cSub)
     $lblUnit.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 8)
@@ -335,8 +356,8 @@ $form.Controls.Add($btnCancel)
 
 $lblStatus = New-Object System.Windows.Forms.Label
 $lblStatus.Text = '未设置倒计时'
-$lblStatus.Location = New-Object System.Drawing.Point(24, 318)
-$lblStatus.Size = New-Object System.Drawing.Size(312, 22)
+$lblStatus.Location = New-Object System.Drawing.Point((Px 24), (Px 318))
+$lblStatus.Size = New-Object System.Drawing.Size((Px 312), (Px 22))
 $lblStatus.TextAlign = 'MiddleCenter'
 $lblStatus.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($cSub)
 $lblStatus.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 10)
@@ -352,8 +373,8 @@ function Show-Error {
 
 $lblNote = New-Object System.Windows.Forms.Label
 $lblNote.Text = '到点后系统将直接关闭，请提前保存工作'
-$lblNote.Location = New-Object System.Drawing.Point(24, 342)
-$lblNote.Size = New-Object System.Drawing.Size(312, 18)
+$lblNote.Location = New-Object System.Drawing.Point((Px 24), (Px 342))
+$lblNote.Size = New-Object System.Drawing.Size((Px 312), (Px 18))
 $lblNote.TextAlign = 'MiddleCenter'
 $lblNote.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#B8AE98')
 $lblNote.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 8)
